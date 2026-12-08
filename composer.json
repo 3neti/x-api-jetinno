@@ -1,0 +1,21 @@
+{
+    "name": "3neti/x-api-jetinno",
+    "description": "Jetinno protocol driver for x-api",
+    "type": "library",
+    "license": "MIT",
+    "require": {
+        "php": "^8.2",
+        "3neti/x-api": "^0.1",
+        "illuminate/support": "^12.0 || ^13.0"
+    },
+    "autoload": {
+        "psr-4": {
+            "LBHurtado\\XApiJetinno\\": "src/"
+        }
+    },
+    "minimum-stability": "dev",
+    "prefer-stable": true,
+    "require-dev": {
+        "phpunit/phpunit": "^11.0 || ^12.0"
+    }
+}
