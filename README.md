@@ -1,3 +1,35 @@
 # x-api-jetinno
 
-Work in progress. Jetinno protocol extraction and end-to-end integration are not yet complete. Do not enable for payment traffic.
+An opt-in Jetinno protocol driver for x-api. This release is for controlled testing: verify Jetinno's callback acknowledgement, duplicate-authorization behavior and physical machine behavior before production use.
+
+## Install and configure
+
+Install `3neti/x-api` and `3neti/x-api-jetinno` with Composer, and install a compatible x-change host adapter. The driver registers these endpoints only when `JETINNO_ENABLED=true`:
+
+- `POST /jetinno/getQrCode`
+- `POST /jetinno/productdone`
+- `POST /jetinno/refund`
+
+The host sets `JETINNO_USERNAME`, `JETINNO_API_KEY`, `JETINNO_ENVIRONMENT`, `JETINNO_ALLOWED_NOTIFY_HOSTS`, and `JETINNO_CONNECTION` for the incoming Jetinno integration. The host must configure the same named x-api connection with driver `jetinno`, `enabled => true`, callback `username`, `api_key`, and `allowed_notify_hosts`. Keep real credentials in the host's secret store. A named connection without its own callback credentials or allowed hosts fails rather than falling back to another connection.
+
+For example, after publishing the x-api config, a host can add a named connection:
+
+```php
+'connections' => [
+    'jetinno-test' => [
+        'enabled' => (bool) env('JETINNO_ENABLED', false),
+        'driver' => 'jetinno',
+        'username' => env('JETINNO_USERNAME'),
+        'api_key' => env('JETINNO_API_KEY'),
+        'allowed_notify_hosts' => array_filter(explode(',', (string) env('JETINNO_ALLOWED_NOTIFY_HOSTS', ''))),
+    ],
+],
+```
+
+Set `JETINNO_CONNECTION=jetinno-test`. Run the x-api registry migrations and commission the merchant, machine, product, price and x-change partner client before accepting requests. The selected connection is saved on a sale. The x-change `x-change-machine-sales` worker delivers payment authorizations; configure and monitor that worker before testing callbacks.
+
+## Payment and dispensing
+
+A signed QR request produces a payable machine sale through the configured adapter. After verified collection, x-change queues the driver's signed authorization callback. A callback is not a dispensing result: Jetinno reports success or failure separately through `productdone`. The refund endpoint requests review; it does not itself complete a refund.
+
+Requests and retries must preserve their machine and order identifiers. If a callback times out, a retry may reach a machine that already received the first authorization. Confirm Jetinno's deduplication and acknowledgement rules with the vendor before allowing physical fulfillment. Do not use the fixtures as proof of vendor behavior.
