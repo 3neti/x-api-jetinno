@@ -2,28 +2,22 @@
 
 declare(strict_types=1);
 
-require_once __DIR__.'/../src/JetinnoSignatureService.php';
-
-use Illuminate\Config\Repository;
-use Illuminate\Container\Container;
 use LBHurtado\XApiJetinno\JetinnoSignatureService;
 use PHPUnit\Framework\TestCase;
 
 final class JetinnoSignatureTest extends TestCase
 {
-    protected function setUp(): void
+    public function test_vendor_document_signature_example(): void
     {
-        $container = new Container;
-        Container::setInstance($container);
-        $container->instance('config', new Repository(['jetinno' => ['api_key' => 'test-api-key']]));
+        $data = ['deviceNo' => '44401', 'orderAmount' => '1000', 'orderNo' => '201701041632542085957405', 'notifyUrl' => 'http://127.0.0.1'];
+        self::assertSame('A682A6DCDAE3843FDF2107C033574E21', (new JetinnoSignatureService)->sign('testname', '20210203163138', $data, 'DBRW17YE7FHKR72T'));
     }
 
-    public function test_it_accepts_the_known_signature_and_rejects_a_changed_signature(): void
+    public function test_optional_fields_do_not_participate(): void
     {
         $service = new JetinnoSignatureService;
-        $data = '{"orderNo":"ORD-1"}';
-        self::assertSame('BB7AE0BD041F0B86FF44DF6B6A1FDB54', $service->sign('jetinno-test', '1735689600', $data));
-        self::assertTrue($service->isValid('jetinno-test', '1735689600', $data, 'BB7AE0BD041F0B86FF44DF6B6A1FDB54'));
-        self::assertFalse($service->isValid('jetinno-test', '1735689600', $data, 'incorrect'));
+        $required = ['deviceNo', 'orderNo'];
+        $base = ['deviceNo' => 'device', 'orderNo' => 'order'];
+        self::assertSame($service->sign('user', '20210203163138', $base, 'key', $required), $service->sign('user', '20210203163138', [...$base, 'payType' => '1002'], 'key', $required));
     }
 }

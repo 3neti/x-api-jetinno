@@ -5,6 +5,8 @@ return [
     'enabled' => (bool) env('JETINNO_ENABLED', false),
     'username' => env('JETINNO_USERNAME'),
     'api_key' => env('JETINNO_API_KEY'),
+    'timezone' => env('JETINNO_TIMEZONE', 'Asia/Manila'),
+    'qr_pay_type' => env('JETINNO_QR_PAY_TYPE', '1001'),
     'environment' => env('JETINNO_ENVIRONMENT', 'test'),
     'timestamp_tolerance_seconds' => (int) env('JETINNO_TIMESTAMP_TOLERANCE_SECONDS', 300),
     'allowed_notify_hosts' => array_filter(explode(',', (string) env('JETINNO_ALLOWED_NOTIFY_HOSTS', ''))),

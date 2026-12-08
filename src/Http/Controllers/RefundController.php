@@ -16,21 +16,25 @@ class RefundController extends Controller
     {
         $envelope = $request->validated();
 
-        if (! $signature->verifiesEnvelope($envelope)) {
+        if (! $signature->verifiesEnvelope($envelope, ['deviceNo', 'orderNo', 'refundAmount'])) {
             return $response->failure('Invalid or expired Jetinno request.');
         }
 
         try {
             /** @var array<string, mixed> $data */
-            $data = json_decode($envelope['data'], true, flags: JSON_THROW_ON_ERROR);
+            $data = $envelope['data'];
+            $amount = $this->requiredString($data, 'refundAmount');
+            if (! ctype_digit($amount) || (int) $amount <= 0) {
+                throw new DomainException('The refund amount must be positive centavos.');
+            }
             $machineSales->requestRefundReview(
                 $this->requiredString($data, 'deviceNo'),
                 $this->requiredString($data, 'orderNo'),
-                $this->requiredString($data, 'reason'),
+                'machine_refund_requested',
                 $data,
             );
 
-            return $response->success('Refund review requested.');
+            return $response->failure('Refund review pending.');
         } catch (\Throwable $exception) {
             if (! $exception instanceof DomainException) {
                 report($exception);

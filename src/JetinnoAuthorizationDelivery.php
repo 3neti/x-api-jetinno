@@ -22,16 +22,25 @@ final readonly class JetinnoAuthorizationDelivery implements AuthorizationDelive
         if (! is_string($url) || filter_var($url, FILTER_VALIDATE_URL) === false || parse_url($url, PHP_URL_SCHEME) !== 'https' || ! is_string($host) || ! in_array($host, ($connection['allowed_notify_hosts'] ?? config('jetinno.allowed_notify_hosts', [])), true)) {
             throw new DomainException('The Jetinno notification address is not configured.');
         }
-        $data = json_encode(['deviceNo' => $deviceNo, 'orderNo' => $orderNo, (string) ($connection['authorization_status_field'] ?? config('jetinno.authorization_status_field')) => (string) ($connection['authorization_success_value'] ?? config('jetinno.authorization_success_value'))], JSON_THROW_ON_ERROR);
-        $time = (string) now()->timestamp;
+        $amount = $metadata['x_api_amount_minor'] ?? null;
+        if (! is_int($amount) || $amount <= 0) {
+            throw new DomainException('The confirmed payment amount is unavailable.');
+        }
+        $data = [
+            'deviceNo' => $deviceNo,
+            'orderNo' => $orderNo,
+            'orderAmount' => (string) $amount,
+            'payType' => (string) ($metadata['jetinno_pay_type'] ?? '1001'),
+            'payStatus' => 'PAYSUCCESS',
+        ];
+        $time = now((string) config('jetinno.timezone', 'Asia/Manila'))->format('YmdHis');
         $username = (string) ($connection['username'] ?? config('jetinno.username'));
         $apiKey = (string) ($connection['api_key'] ?? config('jetinno.api_key'));
         $response = Http::connectTimeout((int) config('jetinno.callback_connect_timeout_seconds', 2))
             ->timeout((int) config('jetinno.callback_timeout_seconds', 5))
             ->post($url, ['username' => $username, 'time' => $time, 'data' => $data, 'sign' => $this->signature->sign($username, $time, $data, $apiKey)])
             ->throw();
-        $result = $response->json('returnCode');
-        if ($result !== null && $result !== 'SUCCESS') {
+        if ($response->json('returnCode') !== 'SUCCESS') {
             throw new DomainException('Jetinno did not acknowledge the authorization.');
         }
     }

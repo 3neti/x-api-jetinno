@@ -18,16 +18,16 @@ class QrCodeController extends Controller
     {
         $envelope = $request->validated();
 
-        if (! $signature->verifiesEnvelope($envelope)) {
+        if (! $signature->verifiesEnvelope($envelope, ['deviceNo', 'productId', 'productName', 'orderNo', 'orderAmount', 'notifyUrl'])) {
             return $response->failure('Invalid or expired Jetinno request.');
         }
 
         try {
             /** @var array<string, mixed> $data */
-            $data = json_decode($envelope['data'], true, flags: JSON_THROW_ON_ERROR);
+            $data = $envelope['data'];
             $issued = $machineSales->issue(QrCodePayload::fromArray($data));
 
-            if (mb_strlen($issued->qrContent) > 256) {
+            if (mb_strlen($issued->qrContent) > 128) {
                 throw new DomainException('The provider QR content exceeds the machine channel limit.');
             }
 

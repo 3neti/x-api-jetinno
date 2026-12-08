@@ -1,13 +1,13 @@
 <?php
 
+declare(strict_types=1);
+
 namespace LBHurtado\XApiJetinno;
 
 use Illuminate\Http\JsonResponse;
 
-final readonly class JetinnoResponseFactory
+final class JetinnoResponseFactory
 {
-    public function __construct(private JetinnoSignatureService $signature) {}
-
     /** @param array<string, mixed> $data */
     public function success(string $message, array $data = []): JsonResponse
     {
@@ -22,15 +22,11 @@ final readonly class JetinnoResponseFactory
     /** @param array<string, mixed> $data */
     private function make(string $returnCode, string $message, array $data): JsonResponse
     {
-        $time = (string) now()->timestamp;
-        $encodedData = json_encode($data, JSON_THROW_ON_ERROR);
-
         return response()->json([
             'returnCode' => $returnCode,
             'msg' => $message,
-            'time' => $time,
+            'time' => now((string) config('jetinno.timezone', 'Asia/Manila'))->format('YmdHis'),
             'data' => $data,
-            'sign' => $this->signature->sign((string) config('jetinno.username'), $time, $encodedData),
         ]);
     }
 }
