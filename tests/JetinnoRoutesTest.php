@@ -96,4 +96,14 @@ final class JetinnoRoutesTest extends TestCase
         config()->set('jetinno.enabled', false);
         $this->postJson('/jetinno/getQrCode', [])->assertNotFound();
     }
+
+    public function test_a_failure_response_is_not_accepted_as_delivered(): void
+    {
+        config()->set('jetinno.allowed_notify_hosts', ['jetinno.test']);
+        config()->set('jetinno.authorization_status_field', 'status');
+        config()->set('jetinno.authorization_success_value', 'PAYSUCCESS');
+        Http::fake(['https://jetinno.test/notify' => Http::response(['returnCode' => 'FAIL'], 200)]);
+        $this->expectException(DomainException::class);
+        $this->app->make(JetinnoAuthorizationDelivery::class)->deliver('device', 'order', ['jetinno_notify_url' => 'https://jetinno.test/notify']);
+    }
 }

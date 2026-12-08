@@ -26,9 +26,13 @@ final readonly class JetinnoAuthorizationDelivery implements AuthorizationDelive
         $time = (string) now()->timestamp;
         $username = (string) ($connection['username'] ?? config('jetinno.username'));
         $apiKey = (string) ($connection['api_key'] ?? config('jetinno.api_key'));
-        Http::connectTimeout((int) config('jetinno.callback_connect_timeout_seconds', 2))
+        $response = Http::connectTimeout((int) config('jetinno.callback_connect_timeout_seconds', 2))
             ->timeout((int) config('jetinno.callback_timeout_seconds', 5))
             ->post($url, ['username' => $username, 'time' => $time, 'data' => $data, 'sign' => $this->signature->sign($username, $time, $data, $apiKey)])
             ->throw();
+        $result = $response->json('returnCode');
+        if ($result !== null && $result !== 'SUCCESS') {
+            throw new DomainException('Jetinno did not acknowledge the authorization.');
+        }
     }
 }
