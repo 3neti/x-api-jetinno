@@ -1,0 +1,49 @@
+<?php
+
+namespace LBHurtado\XApiJetinno\Http\Controllers;
+
+use DomainException;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Routing\Controller;
+use Illuminate\Validation\ValidationException;
+use LBHurtado\XApiJetinno\Contracts\MachineSales;
+use LBHurtado\XApiJetinno\Http\Requests\QrCodeRequest;
+use LBHurtado\XApiJetinno\JetinnoResponseFactory;
+use LBHurtado\XApiJetinno\JetinnoSignatureService;
+use LBHurtado\XApiJetinno\QrCodePayload;
+
+class QrCodeController extends Controller
+{
+    public function __invoke(QrCodeRequest $request, JetinnoSignatureService $signature, JetinnoResponseFactory $response, MachineSales $machineSales): JsonResponse
+    {
+        $envelope = $request->validated();
+
+        if (! $signature->verifiesEnvelope($envelope)) {
+            return $response->failure('Invalid or expired Jetinno request.');
+        }
+
+        try {
+            /** @var array<string, mixed> $data */
+            $data = json_decode($envelope['data'], true, flags: JSON_THROW_ON_ERROR);
+            $issued = $machineSales->issue(QrCodePayload::fromArray($data));
+
+            if (mb_strlen($issued->qrContent) > 256) {
+                throw new DomainException('The provider QR content exceeds the machine channel limit.');
+            }
+
+            return $response->success('OK', [
+                'deviceNo' => $data['deviceNo'],
+                'orderNo' => $data['orderNo'],
+                'qrCode' => $issued->qrContent,
+            ]);
+        } catch (\Throwable $exception) {
+            if (! $exception instanceof DomainException && ! $exception instanceof ValidationException) {
+                report($exception);
+            }
+
+            return $response->failure($exception instanceof DomainException || $exception instanceof ValidationException
+                ? $exception->getMessage()
+                : 'Unable to issue QR code.');
+        }
+    }
+}
