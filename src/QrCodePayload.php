@@ -27,16 +27,19 @@ readonly class QrCodePayload
     public static function fromArray(array $data): self
     {
         $amount = $data['orderAmount'] ?? null;
-
         if (! is_string($amount) && ! is_int($amount) && ! is_float($amount)) {
             throw ValidationException::withMessages(['data.orderAmount' => 'The order amount must be numeric.']);
         }
-
-        $amountCentavos = (int) round(((float) $amount) * 100);
-
-        if ($amountCentavos <= 0 || number_format($amountCentavos / 100, 2, '.', '') !== number_format((float) $amount, 2, '.', '')) {
+        $amount = (string) $amount;
+        if (! preg_match('/^(0|[1-9][0-9]*)(?:\.([0-9]{1,2}))?$/D', $amount, $parts)) {
             throw ValidationException::withMessages(['data.orderAmount' => 'The order amount must have at most two decimal places.']);
         }
+        $minor = ltrim($parts[1].str_pad($parts[2] ?? '', 2, '0'), '0');
+        $limit = (string) PHP_INT_MAX;
+        if ($minor === '' || strlen($minor) > strlen($limit) || (strlen($minor) === strlen($limit) && strcmp($minor, $limit) > 0)) {
+            throw ValidationException::withMessages(['data.orderAmount' => 'The order amount is outside the supported range.']);
+        }
+        $amountCentavos = (int) $minor;
 
         foreach (['deviceNo', 'merchantNo', 'productId', 'productName', 'orderNo', 'notifyUrl'] as $field) {
             if (! isset($data[$field]) || ! is_string($data[$field]) || $data[$field] === '') {
