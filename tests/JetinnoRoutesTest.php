@@ -75,4 +75,25 @@ final class JetinnoRoutesTest extends TestCase
         $this->expectException(DomainException::class);
         $delivery->deliver('device', 'order', ['jetinno_notify_url' => 'https://unapproved.example/notify']);
     }
+
+    public function test_named_connection_uses_its_own_credentials_and_cannot_fall_back(): void
+    {
+        Http::fake(['https://account.test/notify' => Http::response([], 200)]);
+        $delivery = $this->app->make(JetinnoAuthorizationDelivery::class);
+        $connection = ['username' => 'named-user', 'api_key' => 'named-key', 'allowed_notify_hosts' => ['account.test']];
+        $delivery->deliver('device', 'order', ['jetinno_notify_url' => 'https://account.test/notify'], $connection);
+        Http::assertSent(function ($request): bool {
+            $payload = $request->data();
+
+            return $payload['username'] === 'named-user' && $payload['sign'] === $this->app->make(JetinnoSignatureService::class)->sign('named-user', $payload['time'], $payload['data'], 'named-key');
+        });
+        $this->expectException(DomainException::class);
+        $delivery->deliver('device', 'order', ['jetinno_notify_url' => 'https://account.test/notify'], ['driver' => 'jetinno']);
+    }
+
+    public function test_a_previously_loaded_route_rejects_requests_after_disabling(): void
+    {
+        config()->set('jetinno.enabled', false);
+        $this->postJson('/jetinno/getQrCode', [])->assertNotFound();
+    }
 }

@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'connection' => env('JETINNO_CONNECTION'),
     'enabled' => (bool) env('JETINNO_ENABLED', false),
     'username' => env('JETINNO_USERNAME'),
     'api_key' => env('JETINNO_API_KEY'),

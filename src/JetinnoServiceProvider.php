@@ -16,7 +16,7 @@ final class JetinnoServiceProvider extends ServiceProvider
 
     public function boot(DriverRegistry $registry): void
     {
-        $registry->register(new JetinnoDriver);
+        $registry->register($this->app->make(JetinnoDriver::class));
         if (config('jetinno.enabled', false)) {
             $this->loadRoutesFrom(__DIR__.'/../routes/jetinno.php');
         }

@@ -4,9 +4,9 @@ namespace LBHurtado\XApiJetinno;
 
 class JetinnoSignatureService
 {
-    public function sign(string $username, string $time, string $data): string
+    public function sign(string $username, string $time, string $data, ?string $apiKey = null): string
     {
-        return strtoupper(md5($this->canonicalPayload($username, $time, $data)));
+        return strtoupper(md5($this->canonicalPayload($username, $time, $data, $apiKey)));
     }
 
     public function isValid(string $username, string $time, string $data, string $signature): bool
@@ -33,8 +33,8 @@ class JetinnoSignatureService
             && $this->isValid($envelope['username'], $envelope['time'], $envelope['data'], $envelope['sign']);
     }
 
-    private function canonicalPayload(string $username, string $time, string $data): string
+    private function canonicalPayload(string $username, string $time, string $data, ?string $apiKey = null): string
     {
-        return sprintf('username=%s&time=%s&data=%s&key=%s', $username, $time, $data, config('jetinno.api_key'));
+        return sprintf('username=%s&time=%s&data=%s&key=%s', $username, $time, $data, $apiKey ?? config('jetinno.api_key'));
     }
 }
