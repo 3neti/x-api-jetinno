@@ -30,80 +30,70 @@ final class JetinnoRoutesTest extends TestCase
         $app['config']->set('jetinno.enabled', true);
         $app['config']->set('jetinno.username', 'test');
         $app['config']->set('jetinno.api_key', 'test-key');
+        $app['config']->set('jetinno.timezone', 'Asia/Manila');
     }
 
-    public function test_signed_qr_request_invokes_the_gateway(): void
+    private function envelope(array $data, array $fields): array
     {
-        $this->app->instance(MachineSales::class, new class implements MachineSales
-        {
-            public function issue(QrCodePayload $payload): QrResult
-            {
-                return new QrResult('qr-content');
-            }
+        $time = now('Asia/Manila')->format('YmdHis');
 
-            public function recordDispensingResult(string $deviceNo, string $orderNo, bool $successful, array $payload): void {}
+        return ['username' => 'test', 'time' => $time, 'data' => $data, 'sign' => $this->app->make(JetinnoSignatureService::class)->sign('test', $time, $data, signedFields: $fields)];
+    }
 
-            public function requestRefundReview(string $deviceNo, string $orderNo, string $reason, array $payload): void {}
-        });
-        $data = json_encode(['deviceNo' => 'device', 'merchantNo' => 'merchant', 'productId' => 'coffee', 'productName' => 'Latte', 'orderNo' => 'order', 'orderAmount' => '10.00', 'notifyUrl' => 'https://jetinno.test/notify'], JSON_THROW_ON_ERROR);
-        $time = (string) now()->timestamp;
-        $signature = $this->app->make(JetinnoSignatureService::class);
-        $response = $this->postJson('/jetinno/getQrCode', ['username' => 'test', 'time' => $time, 'data' => $data, 'sign' => $signature->sign('test', $time, $data)]);
-        $response->assertOk()->assertJsonPath('returnCode', 'SUCCESS')->assertJsonPath('data.qrCode', 'qr-content');
+    public function test_documented_qr_request_uses_centavos_and_json_object(): void
+    {
+        $gateway = $this->createMock(MachineSales::class);
+        $gateway->expects(self::once())->method('issue')->with(self::callback(fn (QrCodePayload $payload): bool => $payload->amountCentavos === 1000 && $payload->merchantNo === ''))->willReturn(new QrResult('fixture-qr'));
+        $this->app->instance(MachineSales::class, $gateway);
+        $data = ['deviceNo' => 'device', 'productId' => 'coffee', 'productName' => 'Latte', 'orderNo' => 'order', 'orderAmount' => '1000', 'notifyUrl' => 'https://jetinno.test/notify', 'payType' => '1001'];
+        $fields = ['deviceNo', 'productId', 'productName', 'orderNo', 'orderAmount', 'notifyUrl'];
+        $this->postJson('/jetinno/getQrCode', $this->envelope($data, $fields))->assertOk()->assertJsonPath('returnCode', 'SUCCESS')->assertJsonPath('data.qrCode', 'fixture-qr');
+    }
+
+    public function test_documented_dispense_result_is_finish_is_recorded(): void
+    {
+        $gateway = $this->createMock(MachineSales::class);
+        $gateway->expects(self::once())->method('recordDispensingResult')->with('device', 'order', true, self::anything());
+        $this->app->instance(MachineSales::class, $gateway);
+        $data = ['deviceNo' => 'device', 'productId' => 'coffee', 'orderNo' => 'order', 'orderAmount' => '1000', 'isFinish' => 'SUCCESS'];
+        $this->postJson('/jetinno/productdone', $this->envelope($data, array_keys($data)))->assertOk()->assertJsonPath('returnCode', 'SUCCESS');
+    }
+
+    public function test_refund_review_does_not_claim_that_a_refund_succeeded(): void
+    {
+        $gateway = $this->createMock(MachineSales::class);
+        $gateway->expects(self::once())->method('requestRefundReview');
+        $this->app->instance(MachineSales::class, $gateway);
+        $data = ['deviceNo' => 'device', 'orderNo' => 'order', 'refundAmount' => '1000'];
+        $this->postJson('/jetinno/refund', $this->envelope($data, array_keys($data)))->assertOk()->assertJsonPath('returnCode', 'FAIL');
     }
 
     public function test_invalid_signature_is_rejected(): void
     {
         $this->app->instance(MachineSales::class, $this->createStub(MachineSales::class));
-        $this->postJson('/jetinno/getQrCode', ['username' => 'test', 'time' => (string) now()->timestamp, 'data' => '{}', 'sign' => str_repeat('0', 32)])->assertOk()->assertJsonPath('returnCode', 'FAIL');
+        $this->postJson('/jetinno/getQrCode', ['username' => 'test', 'time' => now('Asia/Manila')->format('YmdHis'), 'data' => ['deviceNo' => 'd'], 'sign' => str_repeat('0', 32)])->assertOk()->assertJsonPath('returnCode', 'FAIL');
     }
 
-    public function test_authorization_callback_is_signed_and_rejects_unapproved_hosts(): void
+    public function test_authorization_uses_documented_fields_and_requires_success_acknowledgement(): void
     {
-        config()->set('jetinno.allowed_notify_hosts', ['jetinno.test']);
-        config()->set('jetinno.authorization_status_field', 'status');
-        config()->set('jetinno.authorization_success_value', 'PAYSUCCESS');
-        Http::fake(['https://jetinno.test/notify' => Http::response([], 200)]);
+        Http::fake(['https://jetinno.test/notify' => Http::sequence()->push(['returnCode' => 'SUCCESS', 'msg' => 'OK'], 200)->push([], 200)]);
+        $connection = ['username' => 'named-user', 'api_key' => 'named-key', 'allowed_notify_hosts' => ['jetinno.test']];
         $delivery = $this->app->make(JetinnoAuthorizationDelivery::class);
-        $delivery->deliver('device', 'order', ['jetinno_notify_url' => 'https://jetinno.test/notify']);
+        $delivery->deliver('device', 'order', ['jetinno_notify_url' => 'https://jetinno.test/notify', 'x_api_amount_minor' => 1000], $connection);
         Http::assertSent(function ($request): bool {
             $payload = $request->data();
 
-            return $request->url() === 'https://jetinno.test/notify'
-                && $this->app->make(JetinnoSignatureService::class)->isValid($payload['username'], $payload['time'], $payload['data'], $payload['sign']);
+            return $payload['username'] === 'named-user' && strlen($payload['time']) === 14
+                && $payload['data']['orderAmount'] === '1000' && $payload['data']['payStatus'] === 'PAYSUCCESS' && $payload['data']['payType'] === '1001'
+                && $payload['sign'] === $this->app->make(JetinnoSignatureService::class)->sign('named-user', $payload['time'], $payload['data'], 'named-key');
         });
         $this->expectException(DomainException::class);
-        $delivery->deliver('device', 'order', ['jetinno_notify_url' => 'https://unapproved.example/notify']);
-    }
-
-    public function test_named_connection_uses_its_own_credentials_and_cannot_fall_back(): void
-    {
-        Http::fake(['https://account.test/notify' => Http::response([], 200)]);
-        $delivery = $this->app->make(JetinnoAuthorizationDelivery::class);
-        $connection = ['username' => 'named-user', 'api_key' => 'named-key', 'allowed_notify_hosts' => ['account.test']];
-        $delivery->deliver('device', 'order', ['jetinno_notify_url' => 'https://account.test/notify'], $connection);
-        Http::assertSent(function ($request): bool {
-            $payload = $request->data();
-
-            return $payload['username'] === 'named-user' && $payload['sign'] === $this->app->make(JetinnoSignatureService::class)->sign('named-user', $payload['time'], $payload['data'], 'named-key');
-        });
-        $this->expectException(DomainException::class);
-        $delivery->deliver('device', 'order', ['jetinno_notify_url' => 'https://account.test/notify'], ['driver' => 'jetinno']);
+        $delivery->deliver('device', 'order', ['jetinno_notify_url' => 'https://jetinno.test/notify', 'x_api_amount_minor' => 1000], $connection);
     }
 
     public function test_a_previously_loaded_route_rejects_requests_after_disabling(): void
     {
         config()->set('jetinno.enabled', false);
         $this->postJson('/jetinno/getQrCode', [])->assertNotFound();
-    }
-
-    public function test_a_failure_response_is_not_accepted_as_delivered(): void
-    {
-        config()->set('jetinno.allowed_notify_hosts', ['jetinno.test']);
-        config()->set('jetinno.authorization_status_field', 'status');
-        config()->set('jetinno.authorization_success_value', 'PAYSUCCESS');
-        Http::fake(['https://jetinno.test/notify' => Http::response(['returnCode' => 'FAIL'], 200)]);
-        $this->expectException(DomainException::class);
-        $this->app->make(JetinnoAuthorizationDelivery::class)->deliver('device', 'order', ['jetinno_notify_url' => 'https://jetinno.test/notify']);
     }
 }

@@ -27,29 +27,34 @@ readonly class QrCodePayload
     public static function fromArray(array $data): self
     {
         $amount = $data['orderAmount'] ?? null;
-        if (! is_string($amount) && ! is_int($amount) && ! is_float($amount)) {
-            throw ValidationException::withMessages(['data.orderAmount' => 'The order amount must be numeric.']);
+        if ((! is_string($amount) && ! is_int($amount)) || preg_match('/^[0-9]+$/D', (string) $amount) !== 1) {
+            throw ValidationException::withMessages(['data.orderAmount' => 'The order amount must be an integer number of centavos.']);
         }
-        $amount = (string) $amount;
-        if (! preg_match('/^(0|[1-9][0-9]*)(?:\.([0-9]{1,2}))?$/D', $amount, $parts)) {
-            throw ValidationException::withMessages(['data.orderAmount' => 'The order amount must have at most two decimal places.']);
-        }
-        $minor = ltrim($parts[1].str_pad($parts[2] ?? '', 2, '0'), '0');
+        $minor = ltrim((string) $amount, '0');
         $limit = (string) PHP_INT_MAX;
         if ($minor === '' || strlen($minor) > strlen($limit) || (strlen($minor) === strlen($limit) && strcmp($minor, $limit) > 0)) {
             throw ValidationException::withMessages(['data.orderAmount' => 'The order amount is outside the supported range.']);
         }
         $amountCentavos = (int) $minor;
 
-        foreach (['deviceNo', 'merchantNo', 'productId', 'productName', 'orderNo', 'notifyUrl'] as $field) {
+        foreach (['deviceNo', 'productId', 'productName', 'orderNo', 'notifyUrl'] as $field) {
             if (! isset($data[$field]) || ! is_string($data[$field]) || $data[$field] === '') {
                 throw ValidationException::withMessages(["data.$field" => 'This field is required.']);
             }
         }
 
+        foreach (['deviceNo' => 32, 'productId' => 8, 'productName' => 64, 'orderNo' => 32, 'notifyUrl' => 64] as $field => $maximum) {
+            if (mb_strlen($data[$field]) > $maximum) {
+                throw ValidationException::withMessages(["data.$field" => 'This field exceeds the Jetinno length limit.']);
+            }
+        }
+        if (preg_match('/^[a-zA-Z0-9]+$/D', $data['orderNo']) !== 1) {
+            throw ValidationException::withMessages(['data.orderNo' => 'The order number must contain only letters and numbers.']);
+        }
+
         return new self(
             $data['deviceNo'],
-            $data['merchantNo'],
+            isset($data['merchantNo']) && is_string($data['merchantNo']) ? $data['merchantNo'] : '',
             $data['productId'],
             $data['productName'],
             $data['orderNo'],

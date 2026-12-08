@@ -16,16 +16,21 @@ class ProductDoneController extends Controller
     {
         $envelope = $request->validated();
 
-        if (! $signature->verifiesEnvelope($envelope)) {
+        if (! $signature->verifiesEnvelope($envelope, ['deviceNo', 'productId', 'orderNo', 'orderAmount', 'isFinish'])) {
             return $response->failure('Invalid or expired Jetinno request.');
         }
 
         try {
             /** @var array<string, mixed> $data */
-            $data = json_decode($envelope['data'], true, flags: JSON_THROW_ON_ERROR);
+            $data = $envelope['data'];
             $deviceNo = $this->requiredString($data, 'deviceNo');
             $orderNo = $this->requiredString($data, 'orderNo');
-            $result = strtoupper($this->requiredString($data, 'result'));
+            $this->requiredString($data, 'productId');
+            $amount = $this->requiredString($data, 'orderAmount');
+            if (! ctype_digit($amount) || (int) $amount <= 0) {
+                throw new DomainException('The order amount must be positive centavos.');
+            }
+            $result = strtoupper($this->requiredString($data, 'isFinish'));
 
             if (! in_array($result, ['SUCCESS', 'ERROR'], true)) {
                 throw new DomainException('The dispensing result must be SUCCESS or ERROR.');

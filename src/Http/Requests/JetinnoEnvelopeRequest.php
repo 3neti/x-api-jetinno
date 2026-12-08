@@ -17,8 +17,8 @@ class JetinnoEnvelopeRequest extends FormRequest
     {
         return [
             'username' => ['required', 'string', 'max:255'],
-            'time' => ['required', 'string', 'max:20'],
-            'data' => ['required', 'string', 'json'],
+            'time' => ['required', 'string', 'size:14', 'regex:/^[0-9]{14}$/D'],
+            'data' => ['required', 'array'],
             'sign' => ['required', 'string', 'size:32'],
         ];
     }
