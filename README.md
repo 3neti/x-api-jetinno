@@ -1,6 +1,6 @@
 # x-api-jetinno
 
-An opt-in Jetinno protocol driver for x-api. This release is for controlled testing: verify Jetinno's callback acknowledgement, duplicate-authorization behavior and physical machine behavior before production use.
+**Compatibility hold:** v0.1.x was extracted from a prototype and does not implement the supplied Jetinno A5 interface specification correctly. Do not enable it against a Jetinno server or machine. A specification-aligned release and independent device verification are required. In particular, the prototype's amount units, timestamp, signature, callback fields and dispensing-result format differ from the supplied document.
 
 ## Install and configure
 
