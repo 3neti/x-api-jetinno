@@ -14,6 +14,7 @@
           "script": {
             "type": "text/javascript",
             "exec": [
+              "{",
               "const md5 = input => CryptoJS.MD5(input).toString();",
               "const get = (key) => String(pm.environment.get(key) || pm.collectionVariables.get(key) || '').trim();",
               "const username = get('jetinno_username');",
@@ -45,7 +46,8 @@
               "const canonical = Object.keys(values).sort().map((field) => field + '=' + values[field]).join('&');",
               "const sign = md5(canonical + key).toUpperCase();",
               "const sentSign = '00000000000000000000000000000000';",
-              "pm.request.body.update(JSON.stringify({username, time, data, sign: sentSign}));"
+              "pm.request.body.update(JSON.stringify({username, time, data, sign: sentSign}));",
+              "}"
             ]
           }
         },
@@ -106,6 +108,7 @@
           "script": {
             "type": "text/javascript",
             "exec": [
+              "{",
               "const md5 = input => CryptoJS.MD5(input).toString();",
               "const get = (key) => String(pm.environment.get(key) || pm.collectionVariables.get(key) || '').trim();",
               "const username = get('jetinno_username');",
@@ -137,7 +140,8 @@
               "const canonical = Object.keys(values).sort().map((field) => field + '=' + values[field]).join('&');",
               "const sign = md5(canonical + key).toUpperCase();",
               "const sentSign = sign;",
-              "pm.request.body.update(JSON.stringify({username, time, data, sign: sentSign}));"
+              "pm.request.body.update(JSON.stringify({username, time, data, sign: sentSign}));",
+              "}"
             ]
           }
         },
@@ -2501,6 +2505,7 @@
           "script": {
             "type": "text/javascript",
             "exec": [
+              "{",
               "const md5 = input => CryptoJS.MD5(input).toString();",
               "const get = (key) => String(pm.environment.get(key) || pm.collectionVariables.get(key) || '').trim();",
               "const username = get('jetinno_username');",
@@ -2524,7 +2529,8 @@
               "const canonical = Object.keys(values).sort().map((field) => field + '=' + values[field]).join('&');",
               "const sign = md5(canonical + key).toUpperCase();",
               "const sentSign = sign;",
-              "pm.request.body.update(JSON.stringify({username, time, data, sign: sentSign}));"
+              "pm.request.body.update(JSON.stringify({username, time, data, sign: sentSign}));",
+              "}"
             ]
           }
         },
@@ -2584,6 +2590,7 @@
           "script": {
             "type": "text/javascript",
             "exec": [
+              "{",
               "const md5 = input => CryptoJS.MD5(input).toString();",
               "const get = (key) => String(pm.environment.get(key) || pm.collectionVariables.get(key) || '').trim();",
               "const username = get('jetinno_username');",
@@ -2607,7 +2614,8 @@
               "const canonical = Object.keys(values).sort().map((field) => field + '=' + values[field]).join('&');",
               "const sign = md5(canonical + key).toUpperCase();",
               "const sentSign = sign;",
-              "pm.request.body.update(JSON.stringify({username, time, data, sign: sentSign}));"
+              "pm.request.body.update(JSON.stringify({username, time, data, sign: sentSign}));",
+              "}"
             ]
           }
         },
@@ -2667,6 +2675,7 @@
           "script": {
             "type": "text/javascript",
             "exec": [
+              "{",
               "const md5 = input => CryptoJS.MD5(input).toString();",
               "const get = (key) => String(pm.environment.get(key) || pm.collectionVariables.get(key) || '').trim();",
               "const username = get('jetinno_username');",
@@ -2690,7 +2699,8 @@
               "const canonical = Object.keys(values).sort().map((field) => field + '=' + values[field]).join('&');",
               "const sign = md5(canonical + key).toUpperCase();",
               "const sentSign = sign;",
-              "pm.request.body.update(JSON.stringify({username, time, data, sign: sentSign}));"
+              "pm.request.body.update(JSON.stringify({username, time, data, sign: sentSign}));",
+              "}"
             ]
           }
         },
