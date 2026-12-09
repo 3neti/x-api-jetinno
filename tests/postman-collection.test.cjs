@@ -17,7 +17,8 @@ for (const item of collection.item) {
     collectionVariables: {get: key => collectionVars[key], set: (key, value) => {collectionVars[key] = value;}},
     request: {body: {update(value) {body = JSON.parse(value);}}},
   };
-  vm.runInNewContext(item.event.find(e => e.listen === 'prerequest').script.exec.join('\n'), {pm, Date, Math, Number, String, Error, CryptoJS: {MD5: input => ({toString: () => crypto.createHash('md5').update(input, 'utf8').digest('hex')})}});
+  // Newman injects a top-level `data` binding into the script scope.
+  vm.runInNewContext('const data = {};\n' + item.event.find(e => e.listen === 'prerequest').script.exec.join('\n'), {pm, Date, Math, Number, String, Error, CryptoJS: {MD5: input => ({toString: () => crypto.createHash('md5').update(input, 'utf8').digest('hex')})}});
   assert.match(body.time, /^\d{14}$/);
   assert.equal(body.data.orderNo, collectionVars.order_no);
   assert.equal(body.data.orderAmount || body.data.refundAmount, '1000');
