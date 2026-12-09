@@ -59,6 +59,37 @@ final class JetinnoRoutesTest extends TestCase
         $this->postJson('/jetinno/productdone', $this->envelope($data, array_keys($data)))->assertOk()->assertJsonPath('returnCode', 'SUCCESS');
     }
 
+    public function test_confirmed_cloud_limit_accepts_175_but_rejects_176_characters(): void
+    {
+        config()->set('jetinno.max_qr_content_length', 175);
+        $gateway = $this->createMock(MachineSales::class);
+        $gateway->expects(self::exactly(2))->method('issue')->willReturnOnConsecutiveCalls(new QrResult(str_repeat('X', 175)), new QrResult(str_repeat('X', 176)));
+        $this->app->instance(MachineSales::class, $gateway);
+        $data = ['deviceNo' => 'device', 'productId' => 'coffee', 'productName' => 'Latte', 'orderNo' => 'order', 'orderAmount' => '1000', 'notifyUrl' => 'https://jetinno.test/notify'];
+        $envelope = $this->envelope($data, array_keys($data));
+        $this->postJson('/jetinno/getQrCode', $envelope)->assertOk()->assertJsonPath('returnCode', 'SUCCESS');
+        $this->postJson('/jetinno/getQrCode', $envelope)->assertOk()->assertJsonPath('returnCode', 'FAIL');
+    }
+
+    public function test_unconfirmed_limit_is_rejected_before_issuing(): void
+    {
+        config()->set('jetinno.max_qr_content_length', 176);
+        $gateway = $this->createMock(MachineSales::class);
+        $gateway->expects(self::never())->method('issue');
+        $this->app->instance(MachineSales::class, $gateway);
+        $data = ['deviceNo' => 'device', 'productId' => 'coffee', 'productName' => 'Latte', 'orderNo' => 'order', 'orderAmount' => '1000', 'notifyUrl' => 'https://jetinno.test/notify'];
+        $this->postJson('/jetinno/getQrCode', $this->envelope($data, array_keys($data)))->assertOk()->assertJsonPath('returnCode', 'FAIL');
+    }
+
+    public function test_default_limit_remains_128_characters(): void
+    {
+        $gateway = $this->createMock(MachineSales::class);
+        $gateway->expects(self::once())->method('issue')->willReturn(new QrResult(str_repeat('X', 129)));
+        $this->app->instance(MachineSales::class, $gateway);
+        $data = ['deviceNo' => 'device', 'productId' => 'coffee', 'productName' => 'Latte', 'orderNo' => 'order', 'orderAmount' => '1000', 'notifyUrl' => 'https://jetinno.test/notify'];
+        $this->postJson('/jetinno/getQrCode', $this->envelope($data, array_keys($data)))->assertOk()->assertJsonPath('returnCode', 'FAIL');
+    }
+
     public function test_refund_review_does_not_claim_that_a_refund_succeeded(): void
     {
         $gateway = $this->createMock(MachineSales::class);

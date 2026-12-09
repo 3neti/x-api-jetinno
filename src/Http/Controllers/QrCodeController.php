@@ -23,11 +23,15 @@ class QrCodeController extends Controller
         }
 
         try {
+            $maximumLength = (int) config('jetinno.max_qr_content_length', 128);
+            if ($maximumLength < 1 || $maximumLength > 175) {
+                throw new DomainException('The configured QR length exceeds the confirmed channel limit.');
+            }
             /** @var array<string, mixed> $data */
             $data = $envelope['data'];
             $issued = $machineSales->issue(QrCodePayload::fromArray($data));
 
-            if (mb_strlen($issued->qrContent) > 128) {
+            if (mb_strlen($issued->qrContent) > $maximumLength) {
                 throw new DomainException('The provider QR content exceeds the machine channel limit.');
             }
 
